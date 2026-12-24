@@ -5,9 +5,7 @@ import {
   Star,
   CheckCircle2,
   ThumbsUp,
-  ShieldCheck,
   MessageSquare,
-  Sparkles,
 } from "lucide-react";
 
 interface CustomerReview {
