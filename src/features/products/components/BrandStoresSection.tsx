@@ -3,12 +3,10 @@
 import React from "react";
 import Link from "next/link";
 import {
-  ShieldCheck,
   Star,
   CheckCircle2,
   Store,
   ChevronRight,
-  Package,
 } from "lucide-react";
 
 interface BrandStore {
