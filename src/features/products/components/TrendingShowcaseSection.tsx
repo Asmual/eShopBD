@@ -79,7 +79,10 @@ export default function TrendingShowcaseSection() {
             href={activeTab === "all" ? "/products" : `/products?category=${activeTab}`}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:underline px-4 py-1.5 rounded-lg bg-white border border-border-light shadow-2xs"
           >
-            <span>Explore More in {activeTab === "all" ? "All Products" : activeTab}</span>
+            <span>
+              Explore More in{" "}
+              {CATEGORY_TABS.find((t) => t.id === activeTab)?.label || "All Products"}
+            </span>
             <ChevronRight className="w-3.5 h-3.5" />
           </Link>
         </div>

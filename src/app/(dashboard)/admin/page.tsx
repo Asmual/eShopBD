@@ -1,251 +1,359 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ShieldAlert,
+  ShoppingBag,
   Users,
-  CreditCard,
-  TrendingUp,
   Package,
-  Store,
+  AlertTriangle,
+  TrendingUp,
   ChevronRight,
-  ArrowUpRight,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
+  FolderTree,
+  TicketPercent,
+  RefreshCw,
 } from "lucide-react";
+import { dashboardFetch, formatBDT } from "@/lib/dashboard-api";
+
+interface AdminOverviewData {
+  kpis: {
+    totalRevenue: number;
+    totalOrders: number;
+    pendingOrders: number;
+    deliveredOrders: number;
+    cancelledOrders: number;
+    totalUsers: number;
+    totalProducts: number;
+    lowStockCount: number;
+    totalCategories: number;
+    activeCoupons: number;
+    totalReviews: number;
+  };
+  recentOrders: Array<{
+    id: string;
+    orderNumber: string;
+    customerName: string;
+    customerEmail: string;
+    itemsCount: number;
+    finalAmount: number;
+    paymentMethod: string;
+    paymentStatus: string;
+    orderStatus: string;
+    createdAt: string;
+  }>;
+  recentUsers: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: string | null;
+    emailVerified: boolean;
+    createdAt: string;
+  }>;
+  lowStockProducts: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    stock: number;
+    price: number;
+    category: { name: string };
+  }>;
+}
+
+const ORDER_STATUS_BADGE: Record<string, string> = {
+  PENDING: "bg-amber-50 text-amber-700 border-amber-200",
+  CONFIRMED: "bg-blue-50 text-blue-700 border-blue-200",
+  PROCESSING: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  SHIPPED: "bg-purple-50 text-purple-700 border-purple-200",
+  DELIVERED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  CANCELLED: "bg-red-50 text-red-700 border-red-200",
+  RETURNED: "bg-gray-100 text-gray-700 border-gray-200",
+};
 
 export default function AdminOverviewPage() {
-  const KPIS = [
-    {
-      title: "Total Platform Sales",
-      value: "৳1,845,000",
-      change: "+18.4% this month",
-      trend: "up",
-    },
-    {
-      title: "Active Marketplace Vendors",
-      value: "128 Sellers",
-      change: "4 pending verification",
-      trend: "neutral",
-    },
-    {
-      title: "Total Customer Orders",
-      value: "3,420 Orders",
-      change: "98.2% on-time dispatch",
-      trend: "up",
-    },
-    {
-      title: "Platform Net Commission",
-      value: "৳147,600",
-      change: "Avg. 8.0% take-rate",
-      trend: "up",
-    },
-  ];
+  const [data, setData] = useState<AdminOverviewData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const RECENT_VENDORS = [
-    {
-      id: "VND-104",
-      name: "Apex Tech Gadgets Ltd.",
-      owner: "Mohammad Tanvir",
-      category: "Electronics",
-      date: "Oct 10, 2026",
-      status: "Verified",
-    },
-    {
-      id: "VND-128",
-      name: "Dhaka Craft Leather Works",
-      owner: "Kabir Hossain",
-      category: "Fashion Accessories",
-      date: "Oct 08, 2026",
-      status: "Pending KYC",
-    },
-    {
-      id: "VND-082",
-      name: "Heritage Silk & Cotton Mills",
-      owner: "Farhana Yasmin",
-      category: "Women's Fashion",
-      date: "Oct 04, 2026",
-      status: "Verified",
-    },
-  ];
+  const loadOverview = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await dashboardFetch<{ success: boolean; data: AdminOverviewData }>(
+        "/dashboard/admin/overview"
+      );
+      setData(res.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load live metrics.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const RECENT_ORDERS = [
-    {
-      id: "BD-98241",
-      customer: "Farhan Chowdhury",
-      items: "2 items",
-      amount: "৳7,160",
-      status: "Out for Delivery",
-      method: "COD",
-    },
-    {
-      id: "BD-94105",
-      customer: "Nusrat Jahan",
-      items: "1 item",
-      amount: "৳2,850",
-      status: "Delivered",
-      method: "bKash",
-    },
-    {
-      id: "BD-91820",
-      customer: "Shahadat Hossain",
-      items: "1 item",
-      amount: "৳4,200",
-      status: "Delivered",
-      method: "Visa Card",
-    },
-  ];
+  useEffect(() => {
+    loadOverview();
+  }, []);
+
+  const kpis = data?.kpis;
 
   return (
-    <div className="w-full bg-brand-surface/40 min-h-screen pt-3 pb-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Compact Breadcrumbs */}
-        <div className="flex items-center gap-1.5 py-1.5 mb-3 border-b border-border-light text-xs text-text-muted">
-          <Link href="/" className="hover:text-brand transition-colors">
-            Home
+    <div className="max-w-7xl mx-auto space-y-5">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-text-main">Admin Overview</h1>
+          <p className="text-xs text-text-muted mt-0.5">
+            Monitor store sales, orders, inventory, customers, and promotions in one place.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadOverview}
+            disabled={loading}
+            className="px-3 py-1.5 bg-white border border-border-light text-text-main hover:text-brand text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
+          <Link
+            href="/admin/orders"
+            className="px-3 py-1.5 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>Manage Orders</span>
           </Link>
-          <ChevronRight className="w-3.5 h-3.5" />
-          <span className="text-text-main font-semibold">Admin Central</span>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-2.5 text-xs flex items-center justify-between gap-2">
+          <span>{error} Ensure the backend server is deployed with the updated dashboard API.</span>
+        </div>
+      )}
+
+      {/* Primary KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-xl border border-border-light p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">
+              Total Revenue
+            </span>
+            <TrendingUp className="w-4 h-4 text-brand" />
+          </div>
+          <p className="text-xl font-bold text-text-main mt-1">
+            {kpis ? formatBDT(kpis.totalRevenue) : "—"}
+          </p>
+          <p className="text-[11px] text-text-muted mt-0.5">
+            {kpis ? `${kpis.deliveredOrders} delivered orders` : "Awaiting data"}
+          </p>
         </div>
 
-        {/* Moderate Header & Quick Portal Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold text-text-main tracking-tight flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-brand" />
-              <span>Platform Administration Console</span>
-            </h1>
-            <p className="text-xs text-text-muted mt-0.5">
-              Live marketplace health, vendor governance, settlement oversight, and catalog performance.
+        <div className="bg-white rounded-xl border border-border-light p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">
+              Orders
+            </span>
+            <ShoppingBag className="w-4 h-4 text-brand" />
+          </div>
+          <p className="text-xl font-bold text-text-main mt-1">
+            {kpis ? kpis.totalOrders : "—"}
+          </p>
+          <p className="text-[11px] text-amber-700 font-medium mt-0.5">
+            {kpis ? `${kpis.pendingOrders} pending review` : "Awaiting data"}
+          </p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-border-light p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">
+              Customers & Users
+            </span>
+            <Users className="w-4 h-4 text-brand" />
+          </div>
+          <p className="text-xl font-bold text-text-main mt-1">
+            {kpis ? kpis.totalUsers : "—"}
+          </p>
+          <p className="text-[11px] text-text-muted mt-0.5">
+            {kpis ? `${kpis.totalReviews} customer reviews` : "Registered accounts"}
+          </p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-border-light p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">
+              Catalog Products
+            </span>
+            <Package className="w-4 h-4 text-brand" />
+          </div>
+          <p className="text-xl font-bold text-text-main mt-1">
+            {kpis ? kpis.totalProducts : "—"}
+          </p>
+          <p className="text-[11px] text-red-600 font-medium mt-0.5">
+            {kpis ? `${kpis.lowStockCount} low stock items` : "Inventory status"}
+          </p>
+        </div>
+      </div>
+
+      {/* Quick Action Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {[
+          { label: "Categories", value: kpis?.totalCategories, href: "/admin/categories", icon: FolderTree },
+          { label: "Active Coupons", value: kpis?.activeCoupons, href: "/admin/coupons", icon: TicketPercent },
+          { label: "User Roles", value: kpis?.totalUsers, href: "/admin/users", icon: Users },
+          { label: "Low Stock", value: kpis?.lowStockCount, href: "/admin/products", icon: AlertTriangle },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              className="bg-white border border-border-light hover:border-brand/40 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Icon className="w-4 h-4 text-brand shrink-0" />
+                <span className="text-xs font-semibold text-text-main truncate">
+                  {item.label}
+                </span>
+              </div>
+              <span className="text-xs font-bold text-text-muted">
+                {item.value ?? "→"}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Recent Orders & Low Stock */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Recent Orders */}
+        <div className="lg:col-span-7 bg-white rounded-xl border border-border-light p-4">
+          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-border-light">
+            <h2 className="text-sm font-bold text-text-main">Recent Orders</h2>
+            <Link
+              href="/admin/orders"
+              className="text-xs font-semibold text-brand hover:underline inline-flex items-center gap-0.5"
+            >
+              <span>View all</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {!data?.recentOrders?.length ? (
+            <p className="text-xs text-text-muted py-8 text-center">
+              {loading ? "Loading recent orders..." : "No orders found yet."}
             </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href="/admin/vendors"
-              className="px-3 py-1.5 bg-brand text-white text-xs font-semibold rounded-lg hover:bg-brand-hover transition-colors shadow-2xs inline-flex items-center gap-1.5"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Vendor Directory</span>
-            </Link>
-            <Link
-              href="/admin/payouts"
-              className="px-3 py-1.5 bg-white border border-border-light text-text-main hover:text-brand text-xs font-semibold rounded-lg transition-colors shadow-2xs inline-flex items-center gap-1.5"
-            >
-              <CreditCard className="w-3.5 h-3.5" />
-              <span>Payout Approvals</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* 4 KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-          {KPIS.map((kpi) => (
-            <div
-              key={kpi.title}
-              className="bg-white rounded-xl border border-border-light p-3.5 shadow-2xs"
-            >
-              <span className="text-[11px] font-bold text-text-muted uppercase block">
-                {kpi.title}
-              </span>
-              <span className="text-lg sm:text-xl font-bold text-text-main mt-0.5 block">
-                {kpi.value}
-              </span>
-              <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-0.5 mt-1">
-                <TrendingUp className="w-3 h-3" />
-                <span>{kpi.change}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {/* Main Content Columns: Vendors & Orders Snapshot */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Recent Merchant Registrations (Span 6) */}
-          <div className="lg:col-span-6 bg-white rounded-xl border border-border-light p-4 shadow-2xs">
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-border-light">
-              <h2 className="text-xs sm:text-sm font-bold text-text-main flex items-center gap-2">
-                <Store className="w-4 h-4 text-brand" />
-                <span>Recent Merchant Registrations</span>
-              </h2>
-              <Link
-                href="/admin/vendors"
-                className="text-xs text-brand hover:underline font-semibold flex items-center gap-0.5"
-              >
-                <span>View All</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            <div className="space-y-2">
-              {RECENT_VENDORS.map((v) => (
+          ) : (
+            <div className="divide-y divide-border-light">
+              {data.recentOrders.map((order) => (
                 <div
-                  key={v.id}
-                  className="flex items-center justify-between p-2.5 rounded-lg border border-border-light hover:bg-gray-50/70 transition-colors text-xs"
+                  key={order.id}
+                  className="py-2.5 flex items-center justify-between gap-3 text-xs"
                 >
-                  <div>
-                    <h3 className="font-bold text-text-main">{v.name}</h3>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-text-main">
+                        #{order.orderNumber}
+                      </span>
+                      <span className="text-text-muted truncate">{order.customerName}</span>
+                    </div>
                     <p className="text-[11px] text-text-muted mt-0.5">
-                      {v.owner} • {v.category}
+                      {order.itemsCount} items • {order.paymentMethod}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
+                    <p className="font-bold text-text-main">
+                      {formatBDT(order.finalAmount)}
+                    </p>
                     <span
-                      className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                        v.status === "Verified"
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        ORDER_STATUS_BADGE[order.orderStatus] ||
+                        "bg-gray-100 text-gray-700 border-gray-200"
+                      }`}
+                    >
+                      {order.orderStatus}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Low Stock Alert & Recent Users */}
+        <div className="lg:col-span-5 space-y-4">
+          <div className="bg-white rounded-xl border border-border-light p-4">
+            <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-border-light">
+              <h2 className="text-sm font-bold text-text-main">Low Stock Alerts</h2>
+              <Link
+                href="/admin/products"
+                className="text-xs font-semibold text-brand hover:underline"
+              >
+                Inventory
+              </Link>
+            </div>
+            {!data?.lowStockProducts?.length ? (
+              <p className="text-xs text-text-muted py-4 text-center">
+                {loading ? "Checking stock..." : "All products are well stocked."}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {data.lowStockProducts.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-2 text-xs py-1"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-text-main truncate">{p.name}</p>
+                      <p className="text-[11px] text-text-muted">{p.category.name}</p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        p.stock === 0
+                          ? "bg-red-50 text-red-700 border border-red-200"
                           : "bg-amber-50 text-amber-700 border border-amber-200"
                       }`}
                     >
-                      {v.status}
+                      {p.stock} left
                     </span>
-                    <p className="text-[10px] text-text-muted mt-0.5">{v.date}</p>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Recent Platform Orders (Span 6) */}
-          <div className="lg:col-span-6 bg-white rounded-xl border border-border-light p-4 shadow-2xs">
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-border-light">
-              <h2 className="text-xs sm:text-sm font-bold text-text-main flex items-center gap-2">
-                <Package className="w-4 h-4 text-brand" />
-                <span>Live Marketplace Orders</span>
-              </h2>
+          <div className="bg-white rounded-xl border border-border-light p-4">
+            <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-border-light">
+              <h2 className="text-sm font-bold text-text-main">New Users</h2>
               <Link
-                href="/track-order"
-                className="text-xs text-brand hover:underline font-semibold flex items-center gap-0.5"
+                href="/admin/users"
+                className="text-xs font-semibold text-brand hover:underline"
               >
-                <span>Audit Shipments</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                Manage roles
               </Link>
             </div>
-
-            <div className="space-y-2">
-              {RECENT_ORDERS.map((o) => (
-                <div
-                  key={o.id}
-                  className="flex items-center justify-between p-2.5 rounded-lg border border-border-light hover:bg-gray-50/70 transition-colors text-xs"
-                >
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono font-bold text-text-main">{o.id}</span>
-                      <span className="text-[11px] text-text-muted">({o.customer})</span>
+            {!data?.recentUsers?.length ? (
+              <p className="text-xs text-text-muted py-4 text-center">
+                {loading ? "Loading users..." : "No registered users found."}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {data.recentUsers.map((u) => (
+                  <div
+                    key={u.id}
+                    className="flex items-center justify-between gap-2 text-xs py-1"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-text-main truncate">{u.name}</p>
+                      <p className="text-[11px] text-text-muted truncate">{u.email}</p>
                     </div>
-                    <p className="text-[11px] text-text-muted mt-0.5">
-                      {o.items} • {o.method}
-                    </p>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-text-main shrink-0">
+                      {(u.role || "CUSTOMER").toUpperCase()}
+                    </span>
                   </div>
-                  <div className="text-right">
-                    <span className="font-bold text-brand block">{o.amount}</span>
-                    <span className="text-[10px] text-text-muted">{o.status}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

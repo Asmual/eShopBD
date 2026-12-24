@@ -1,198 +1,246 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  User,
   ShoppingBag,
   Truck,
   Heart,
-  RotateCcw,
+  Star,
   MapPin,
-  ShieldCheck,
   ChevronRight,
-  LogOut,
-  Mail,
-  Phone,
+  RefreshCw,
 } from "lucide-react";
-import { useSession, signOut } from "@/lib/auth-client";
+import { useSession } from "@/lib/auth-client";
+import { dashboardFetch, formatBDT } from "@/lib/dashboard-api";
 
-export default function CustomerProfilePage() {
+interface CustomerOverview {
+  kpis: {
+    totalOrders: number;
+    activeOrders: number;
+    deliveredOrders: number;
+    totalSpent: number;
+    wishlistCount: number;
+    reviewsCount: number;
+  };
+  recentOrders: Array<{
+    id: string;
+    orderNumber: string;
+    orderStatus: string;
+    finalAmount: number;
+    createdAt: string;
+    items: Array<{ id: string; product: { name: string } }>;
+  }>;
+  profile: {
+    fullName: string;
+    address: string | null;
+    city: string | null;
+    district: string | null;
+  } | null;
+}
+
+export default function CustomerOverviewPage() {
   const { data: session } = useSession();
+  const [data, setData] = useState<CustomerOverview | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const userDisplayName = session?.user?.name || "Valued Shopper";
-  const userEmail = session?.user?.email || "customer@eshopbd.com";
+  const loadOverview = async () => {
+    setLoading(true);
+    try {
+      const res = await dashboardFetch<{ success: boolean; data: CustomerOverview }>(
+        "/dashboard/customer/overview"
+      );
+      setData(res.data);
+    } catch {
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOverview();
+  }, []);
+
+  const userName = session?.user?.name || data?.profile?.fullName || "Customer";
+  const userEmail = session?.user?.email || "";
+  const kpis = data?.kpis;
 
   return (
-    <div className="w-full bg-brand-surface/40 min-h-screen pt-3 pb-12">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Compact Breadcrumbs */}
-        <div className="flex items-center gap-1.5 py-1.5 mb-3 border-b border-border-light text-xs text-text-muted">
-          <Link href="/" className="hover:text-brand transition-colors">
-            Home
-          </Link>
-          <ChevronRight className="w-3.5 h-3.5" />
-          <span className="text-text-main font-semibold">My Account</span>
-        </div>
-
-        {/* Profile Card Header (Moderate Title & Density) */}
-        <div className="bg-white rounded-xl border border-border-light p-4 shadow-2xs mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-brand-light text-brand flex items-center justify-center font-black text-lg uppercase shadow-2xs">
-              {userDisplayName.charAt(0)}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-bold text-text-main">
-                  {userDisplayName}
-                </h1>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                  Verified Customer
-                </span>
-              </div>
-              <p className="text-xs text-text-muted mt-0.5 flex items-center gap-2">
-                <span>{userEmail}</span>
-                <span>•</span>
-                <span>Dhaka, Bangladesh</span>
-              </p>
-            </div>
+    <div className="max-w-6xl mx-auto space-y-5">
+      {/* Header */}
+      <div className="bg-white rounded-xl border border-border-light p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-full bg-brand-light text-brand font-bold text-base flex items-center justify-center uppercase">
+            {userName.charAt(0)}
           </div>
-
-          <div className="flex items-center gap-2 self-end sm:self-center">
-            <Link
-              href="/customer/orders"
-              className="px-3 py-1.5 bg-brand text-white text-xs font-semibold rounded-lg hover:bg-brand-hover transition-colors shadow-2xs inline-flex items-center gap-1.5"
-            >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              <span>My Orders</span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => signOut()}
-              className="p-1.5 text-text-muted hover:text-red-500 rounded-lg border border-border-light hover:bg-red-50 transition-colors cursor-pointer"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+          <div>
+            <h1 className="text-base font-bold text-text-main">Welcome back, {userName}</h1>
+            <p className="text-xs text-text-muted">{userEmail}</p>
           </div>
         </div>
-
-        {/* 4 Account Metric Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadOverview}
+            className="px-3 py-1.5 bg-white border border-border-light rounded-lg text-xs font-semibold text-text-main hover:text-brand inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
           <Link
             href="/customer/orders"
-            className="bg-white rounded-xl border border-border-light p-3.5 shadow-2xs hover:border-brand/40 transition-colors"
+            className="px-3 py-1.5 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
           >
-            <span className="text-[11px] font-bold text-text-muted uppercase block">
-              Total Purchases
-            </span>
-            <span className="text-lg sm:text-xl font-bold text-text-main mt-0.5 block">
-              3 Orders
-            </span>
-            <span className="text-[11px] text-brand font-semibold flex items-center gap-1 mt-1">
-              View History →
-            </span>
-          </Link>
-
-          <Link
-            href="/track-order"
-            className="bg-white rounded-xl border border-border-light p-3.5 shadow-2xs hover:border-brand/40 transition-colors"
-          >
-            <span className="text-[11px] font-bold text-text-muted uppercase block">
-              Active Shipments
-            </span>
-            <span className="text-lg sm:text-xl font-bold text-emerald-700 mt-0.5 block">
-              1 In Transit
-            </span>
-            <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1 mt-1">
-              Track Parcel →
-            </span>
-          </Link>
-
-          <Link
-            href="/wishlist"
-            className="bg-white rounded-xl border border-border-light p-3.5 shadow-2xs hover:border-brand/40 transition-colors"
-          >
-            <span className="text-[11px] font-bold text-text-muted uppercase block">
-              Saved Items
-            </span>
-            <span className="text-lg sm:text-xl font-bold text-text-main mt-0.5 block">
-              3 Products
-            </span>
-            <span className="text-[11px] text-brand font-semibold flex items-center gap-1 mt-1">
-              View Wishlist →
-            </span>
-          </Link>
-
-          <Link
-            href="/returns"
-            className="bg-white rounded-xl border border-border-light p-3.5 shadow-2xs hover:border-brand/40 transition-colors"
-          >
-            <span className="text-[11px] font-bold text-text-muted uppercase block">
-              Returns & Claims
-            </span>
-            <span className="text-lg sm:text-xl font-bold text-text-main mt-0.5 block">
-              0 Active
-            </span>
-            <span className="text-[11px] text-text-muted font-semibold flex items-center gap-1 mt-1">
-              Request Return →
-            </span>
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>My Orders</span>
           </Link>
         </div>
+      </div>
 
-        {/* 2 Information Cards: Delivery Address & Recent Order Preview */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Default Shipping Address */}
-          <div className="bg-white rounded-xl border border-border-light p-4 shadow-2xs">
-            <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border-light">
-              <h2 className="text-xs sm:text-sm font-bold text-text-main flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-brand" />
-                <span>Primary Delivery Address</span>
-              </h2>
-              <span className="px-2 py-0.5 rounded bg-brand-light text-brand text-[10px] font-bold">
-                Default
-              </span>
-            </div>
-
-            <div className="text-xs text-text-muted space-y-1">
-              <p className="font-bold text-text-main">{userDisplayName}</p>
-              <p>House-23, Road-12, Dhanmondi</p>
-              <p>Dhaka-1209, Bangladesh</p>
-              <p className="pt-1 flex items-center gap-1.5 text-text-main">
-                <Phone className="w-3.5 h-3.5 text-brand" />
-                <span>+880 1711 223344</span>
-              </p>
-            </div>
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Link
+          href="/customer/orders"
+          className="bg-white rounded-xl border border-border-light p-3.5 hover:border-brand/40 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Orders</span>
+            <ShoppingBag className="w-4 h-4 text-brand" />
           </div>
+          <p className="text-xl font-bold text-text-main mt-1">
+            {kpis ? kpis.totalOrders : 0}
+          </p>
+          <p className="text-[11px] text-text-muted mt-0.5">
+            {kpis ? `${kpis.deliveredOrders} delivered` : "Total placed"}
+          </p>
+        </Link>
 
-          {/* Active Order Snapshot */}
-          <div className="bg-white rounded-xl border border-border-light p-4 shadow-2xs">
-            <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border-light">
-              <h2 className="text-xs sm:text-sm font-bold text-text-main flex items-center gap-2">
-                <Truck className="w-4 h-4 text-brand" />
-                <span>Active Delivery In Progress</span>
-              </h2>
-              <span className="font-mono text-xs font-bold text-brand">BD-98241</span>
-            </div>
+        <Link
+          href="/track-order"
+          className="bg-white rounded-xl border border-border-light p-3.5 hover:border-brand/40 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Active</span>
+            <Truck className="w-4 h-4 text-brand" />
+          </div>
+          <p className="text-xl font-bold text-text-main mt-1">
+            {kpis ? kpis.activeOrders : 0}
+          </p>
+          <p className="text-[11px] text-emerald-700 font-medium mt-0.5">In progress</p>
+        </Link>
 
-            <div className="text-xs text-text-muted space-y-2">
-              <p className="text-text-main font-semibold">
-                Sony SRS-XB13 Extra Bass Wireless Compact Speaker + 1 other item
+        <Link
+          href="/customer/wishlist"
+          className="bg-white rounded-xl border border-border-light p-3.5 hover:border-brand/40 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Wishlist</span>
+            <Heart className="w-4 h-4 text-brand" />
+          </div>
+          <p className="text-xl font-bold text-text-main mt-1">
+            {kpis ? kpis.wishlistCount : 0}
+          </p>
+          <p className="text-[11px] text-text-muted mt-0.5">Saved items</p>
+        </Link>
+
+        <Link
+          href="/customer/reviews"
+          className="bg-white rounded-xl border border-border-light p-3.5 hover:border-brand/40 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Spent</span>
+            <Star className="w-4 h-4 text-brand" />
+          </div>
+          <p className="text-xl font-bold text-text-main mt-1">
+            {kpis ? formatBDT(kpis.totalSpent) : formatBDT(0)}
+          </p>
+          <p className="text-[11px] text-text-muted mt-0.5">
+            {kpis ? `${kpis.reviewsCount} reviews written` : "Lifetime value"}
+          </p>
+        </Link>
+      </div>
+
+      {/* Recent Orders & Default Address */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-8 bg-white rounded-xl border border-border-light p-4">
+          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-border-light">
+            <h2 className="text-sm font-bold text-text-main">Recent Orders</h2>
+            <Link
+              href="/customer/orders"
+              className="text-xs font-semibold text-brand hover:underline inline-flex items-center gap-0.5"
+            >
+              <span>View all</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          {!data?.recentOrders?.length ? (
+            <div className="py-8 text-center">
+              <p className="text-xs text-text-muted mb-3">
+                {loading ? "Loading orders..." : "You have not placed any orders yet."}
               </p>
-              <div className="flex items-center justify-between pt-1">
-                <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-[10px]">
-                  Out for Delivery
-                </span>
-                <Link
-                  href="/track-order"
-                  className="font-bold text-brand hover:underline inline-flex items-center gap-0.5"
+              <Link
+                href="/products"
+                className="inline-block px-3.5 py-1.5 bg-brand text-white text-xs font-semibold rounded-lg hover:bg-brand-hover"
+              >
+                Browse Products
+              </Link>
+            </div>
+          ) : (
+            <div className="divide-y divide-border-light">
+              {data.recentOrders.map((order) => (
+                <div
+                  key={order.id}
+                  className="py-2.5 flex items-center justify-between gap-3 text-xs"
                 >
-                  <span>Live Track</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
+                  <div className="min-w-0">
+                    <p className="font-mono font-bold text-text-main">
+                      #{order.orderNumber}
+                    </p>
+                    <p className="text-[11px] text-text-muted truncate">
+                      {order.items[0]?.product?.name || `${order.items.length} item(s)`}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-bold text-text-main">
+                      {formatBDT(order.finalAmount)}
+                    </p>
+                    <span className="text-[10px] font-bold text-brand">
+                      {order.orderStatus}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-4 bg-white rounded-xl border border-border-light p-4">
+          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-border-light">
+            <h2 className="text-sm font-bold text-text-main flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-brand" />
+              <span>Default Address</span>
+            </h2>
+            <Link
+              href="/customer/profile"
+              className="text-xs font-semibold text-brand hover:underline"
+            >
+              Edit
+            </Link>
           </div>
+          {data?.profile?.address ? (
+            <div className="text-xs text-text-muted space-y-1">
+              <p className="font-semibold text-text-main">{data.profile.fullName}</p>
+              <p>{data.profile.address}</p>
+              <p>
+                {[data.profile.city, data.profile.district].filter(Boolean).join(", ")}
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-text-muted">
+              No delivery address saved yet. Update your profile for faster checkout.
+            </p>
+          )}
         </div>
       </div>
     </div>

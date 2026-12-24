@@ -66,8 +66,3 @@ public/fonts/
 .envrc
 .venv/
 venv/
-
-
-# VS Code
-*.orc
-

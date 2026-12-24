@@ -15,20 +15,20 @@ export default function PromoOffersDualBanner() {
   });
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev.seconds > 0) {
-          return { ...prev, seconds: prev.seconds - 1 };
-        } else if (prev.minutes > 0) {
-          return { ...prev, minutes: prev.minutes - 1, seconds: 59 };
-        } else if (prev.hours > 0) {
-          return { hours: prev.hours - 1, minutes: 59, seconds: 59 };
-        } else {
-          return { hours: 23, minutes: 59, seconds: 59 };
-        }
+    const updateRemaining = () => {
+      const now = new Date();
+      const endOfDay = new Date(now);
+      endOfDay.setHours(23, 59, 59, 999);
+      const diffSec = Math.max(0, Math.floor((endOfDay.getTime() - now.getTime()) / 1000));
+      setTimeLeft({
+        hours: Math.floor(diffSec / 3600),
+        minutes: Math.floor((diffSec % 3600) / 60),
+        seconds: diffSec % 60,
       });
-    }, 1000);
+    };
 
+    updateRemaining();
+    const timer = setInterval(updateRemaining, 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -56,7 +56,7 @@ export default function PromoOffersDualBanner() {
                 <span className="text-xs sm:text-sm font-bold text-[#6339E0] tracking-tight block mb-1">
                   Exclusive Offer For You!
                 </span>
-                <h3 className="text-2xl sm:text-3xl lg:text-[34px] font-black text-[#261E47] tracking-tight leading-none mb-1 sm:mb-1.5">
+                <h3 className="text-xl sm:text-2xl lg:text-[28px] font-black text-[#261E47] tracking-tight leading-none mb-1 sm:mb-1.5">
                   Get 15% OFF
                 </h3>
                 <p className="text-xs sm:text-sm font-medium text-text-muted mb-4 sm:mb-5">

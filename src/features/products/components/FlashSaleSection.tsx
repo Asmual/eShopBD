@@ -2,50 +2,43 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { Flame, Timer, ChevronRight, Zap } from "lucide-react";
+import { Flame, Timer, ChevronRight } from "lucide-react";
 import ProductCard from "./ProductCard";
 import { ALL_PRODUCTS } from "@/data/products";
 
 export default function FlashSaleSection() {
-  const [selectedCategory, setSelectedCategory] = useState("all");
-
-  // Live countdown timer (counts down 8 hours, 45 minutes, 20 seconds from mount)
+  // Live countdown timer synced to end of the current day
   const [timeLeft, setTimeLeft] = useState({
     hours: 8,
-    minutes: 45,
-    seconds: 20,
+    minutes: 24,
+    seconds: 36,
   });
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev.seconds > 0) {
-          return { ...prev, seconds: prev.seconds - 1 };
-        } else if (prev.minutes > 0) {
-          return { ...prev, minutes: 59, seconds: 59 };
-        } else if (prev.hours > 0) {
-          return { hours: prev.hours - 1, minutes: 59, seconds: 59 };
-        }
-        return { hours: 12, minutes: 0, seconds: 0 };
+    const updateRemaining = () => {
+      const now = new Date();
+      const endOfDay = new Date(now);
+      endOfDay.setHours(23, 59, 59, 999);
+      const diffSec = Math.max(0, Math.floor((endOfDay.getTime() - now.getTime()) / 1000));
+      setTimeLeft({
+        hours: Math.floor(diffSec / 3600),
+        minutes: Math.floor((diffSec % 3600) / 60),
+        seconds: diffSec % 60,
       });
-    }, 1000);
+    };
 
+    updateRemaining();
+    const timer = setInterval(updateRemaining, 1000);
     return () => clearInterval(timer);
   }, []);
 
   const formatNumber = (n: number) => n.toString().padStart(2, "0");
 
-  const deals = useMemo(() => {
-    let result = ALL_PRODUCTS.filter(
-      (p) => p.isMegaDeal || p.discountPercent >= 22
-    );
-
-    if (selectedCategory !== "all") {
-      result = result.filter((p) => p.category === selectedCategory);
-    }
-
-    return result.slice(0, 5);
-  }, [selectedCategory]);
+  const deals = useMemo(
+    () =>
+      ALL_PRODUCTS.filter((p) => p.isMegaDeal || p.discountPercent >= 22).slice(0, 5),
+    []
+  );
 
   return (
     <section className="w-full py-6 sm:py-8 bg-white border-t border-border-light">
